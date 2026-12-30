@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MSME Credit Risk Workbench</title>
+<style>
+:root{--bg:#0b1220;--card:#121b2e;--line:#22304d;--tx:#e6ebf5;--mu:#8da0c0;--ok:#2fbf71;--wa:#f2a93b;--bad:#ef5350;--ac:#4aa8ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{padding:16px 24px;border-bottom:1px solid var(--line)}h1{margin:0;font-size:19px}small{color:var(--mu)}
+main{display:grid;grid-template-columns:370px 1fr;gap:18px;padding:18px 24px;max-width:1300px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ac)}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;color:var(--mu)}
+input,select{width:120px;background:#0b1424;border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:5px 8px}
+table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mu);font-weight:500}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.wa{color:var(--wa)}.verdict{font-size:32px;font-weight:700}
+.bar{height:8px;background:#0b1424;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%}
+</style>
+<header><h1>MSME Credit Risk Workbench</h1><small id="meta">Loading…</small></header>
+<main><div id="form"></div><div id="out"></div></main>
+<script>
+const $=s=>document.querySelector(s),pc=v=>(v*100).toFixed(1)+"%";
+const F=[["Borrower",[["business_age","Business age (yrs)",5],["investment","Plant & machinery (₹ lakh)",150],["revenue","Annual turnover (₹ lakh)",900],["profit_margin","Net profit margin (%)",8],["debt_to_equity","Debt / equity (x)",1.2],["current_ratio","Current ratio (x)",1.5]]],
+["Credit history",[["credit_score","Business credit score",720],["owner_credit_score","Promoter credit score",750],["payment_history_score","Payment history (0-100)",80],["loan_defaults_history","Past defaults (#)",0],["num_bounced_checks","Bounced cheques (#)",0],["dpd","Days past due (existing)",0]]],
+["Facility",[["loan","Loan requested (₹ lakh)",100],["collateral","Collateral value (₹ lakh)",120],["tenor","Tenor (years)",5]]]];
+const inp=(k,l,v)=>`<label>${l}<input id="${k}" type="number" step="any" value="${v}"></label>`;
+const tbl=(h,r)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${r.map(a=>`<tr>${a.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table>`;
+let t;
+async function init(){
+ const C=await(await fetch("/api/config")).json(),m=C.model;
+ $("#meta").textContent=`Logistic PD model · AUC ${m.auc} · n=${m.n}`+(m.synthetic?" · ⚠ trained on SYNTHETIC data - retrain on your loan book before real use":"");
+ $("#form").innerHTML=F.map(([h,a])=>`<div class=card><h2>${h}</h2>${a.map(r=>inp(...r)).join("")}</div>`).join("")+
+ `<div class=card><h2>Industry & macro</h2>
+ <label>Industry<select id=industry>${Object.keys(C.industries).map(k=>`<option>${k}`).join("")}</select></label>
+ <label>Scenario<select id=scenario>${Object.keys(C.scenarios).map(k=>`<option>${k}`).join("")}</select></label>
+ ${inp("repo","Repo rate (%)",C.macro.current.repo)}${inp("cpi","CPI inflation (%)",C.macro.current.cpi)}${inp("gdp","Real GDP growth (%)",C.macro.current.gdp)}</div>`;
+ document.querySelectorAll("input,select").forEach(e=>e.oninput=run);run();
+}
+function run(){clearTimeout(t);t=setTimeout(async()=>{
+ const v={};document.querySelectorAll("input").forEach(e=>v[e.id]=+e.value);
+ v.industry=$("#industry").value;v.macro={repo:v.repo,cpi:v.cpi,gdp:v.gdp,scenario:$("#scenario").value};
+ try{const r=await fetch("/api/score",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(v)});
+  if(!r.ok)throw 0;show(await r.json())}catch(e){$("#out").innerHTML="<div class=card>Check inputs - could not score.</div>"}},150)}
+function show(r){
+ const C={APPROVE:["ok","#2fbf71"],REFER:["wa","#f2a93b"],REJECT:["bad","#ef5350"]}[r.decision];
+ const ic=c=>c.info?"ℹ":c.ok?"<span class=ok>✓</span>":"<span class=bad>✗</span>",sg=v=>(v>=0?"+":"")+v.toFixed(2);
+ $("#out").innerHTML=
+ `<div class=card><div class="verdict ${C[0]}">${r.decision}</div>
+ <small>Grade ${r.grade} · indicative rate ${r.rate.toFixed(2)}% · DSCR ${r.dscr.toFixed(2)} · ${r.asset} · IFRS 9 stage ${r.stage} · 12-m ECL ₹${r.ecl.toFixed(1)} lakh (LGD ${pc(r.lgd)})</small>
+ <div class=bar style="margin:12px 0"><i style="width:${Math.min(r.pd_adj*100,100)}%;background:${C[1]}"></i></div>`+
+ tbl(["Borrower model PD","After industry","After macro (final)"],[[pc(r.pd_model),pc(r.pd_industry),`<b>${pc(r.pd_adj)}</b>`]])+`</div>
+ <div class=card><h2>Standards & policy checks</h2>`+tbl(["Check","Value","Rule",""],r.checks.map(c=>[c.name,c.value,c.rule,ic(c)]))+`</div>
+ <div class=card><h2>Macro factors · scenario: ${r.scenario[0]} (${sg(r.scenario[1])})</h2>`+tbl(["Factor","Now","Reference","Risk impact (logit)"],r.macro.map(m=>[m.factor.toUpperCase(),m.current,m.ref,sg(m.impact)]))+`</div>
+ <div class=card><h2>Industry: ${r.industry.name} (adj ${sg(r.industry.adj)})</h2><small>${r.industry.outlook}</small>`+tbl(["Metric","Borrower","Sector benchmark",""],r.industry.rows.map(c=>[c.name,c.value,c.rule,c.ok?"<span class=ok>better</span>":"<span class=bad>weaker</span>"]))+`</div>
+ <div class=card><h2>Top drivers of borrower PD</h2>`+tbl(["Feature","Effect on risk"],r.drivers.map(d=>[d[0].replaceAll("_"," "),(d[1]>0?"▲ raises ":"▼ lowers ")+Math.abs(d[1]).toFixed(2)]))+`</div>`}
+init();
+</script>
+</html>

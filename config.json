@@ -1,0 +1,20 @@
+{
+ "_note": "Macro defaults: RBI MPC 4 Dec 2026 (repo 6.00%, FY27 CPI proj. 5.3%, GDP proj. 7.5%). Reference levels, betas, industry adjustments/benchmarks, spreads and thresholds are ILLUSTRATIVE judgment values - calibrate to your portfolio and verify regulatory limits against current RBI/CGTMSE circulars.",
+ "macro": {"current": {"repo": 6.0, "cpi": 5.3, "gdp": 7.5},
+           "reference": {"repo": 5.5, "cpi": 4.0, "gdp": 6.5},
+           "beta": {"repo": 0.20, "cpi": 0.12, "gdp": -0.10}},
+ "scenarios": {"Base": 0, "Mild slowdown": 0.3, "Severe stress": 0.8},
+ "industries": {
+  "Manufacturing": {"adj": 0.05, "cr": 1.4, "de": 1.8, "margin": 9, "outlook": "Input-cost and demand cyclicality; working-capital heavy."},
+  "Trading / Retail": {"adj": 0.10, "cr": 1.3, "de": 1.5, "margin": 4, "outlook": "Thin margins; inventory and receivable cycles."},
+  "Services": {"adj": -0.05, "cr": 1.5, "de": 1.2, "margin": 12, "outlook": "Asset-light, lower leverage; demand sensitivity."},
+  "IT / Technology": {"adj": -0.15, "cr": 1.8, "de": 0.8, "margin": 16, "outlook": "High margins; client concentration and talent risk."},
+  "Agri & Allied": {"adj": 0.20, "cr": 1.3, "de": 1.4, "margin": 7, "outlook": "Monsoon / El Nino and commodity price volatility."},
+  "Construction": {"adj": 0.25, "cr": 1.2, "de": 2.2, "margin": 8, "outlook": "Long receivable cycles and project delays."},
+  "Textiles": {"adj": 0.15, "cr": 1.3, "de": 2.0, "margin": 6, "outlook": "Export demand and raw-material price swings."}},
+ "standards": {
+  "udyam": {"Micro": [2.5, 10], "Small": [25, 100], "Medium": [125, 500]},
+  "cgtmse_limit_lakh": 500, "min_cr": 1.33, "max_tol_tnw": 3.0, "min_dscr": 1.25, "min_cover": 1.0,
+  "approve_pd": 0.25, "refer_pd": 0.45, "lgd_unsecured": 0.45,
+  "grades": [[0.10,"MR1",2.5],[0.20,"MR2",3.0],[0.30,"MR3",3.75],[0.45,"MR4",4.75],[0.60,"MR5",6.0],[1.01,"MR6",9.0]]}
+}
